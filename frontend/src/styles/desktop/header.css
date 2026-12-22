@@ -1,0 +1,23 @@
+/* Header — desktop overrides. */
+@media (min-width: 768px) {
+  .header {
+    padding: 0 20px;
+    background: rgba(247, 247, 245, 0.9);
+  }
+  .brand h1 {
+    font-size: 17px;
+  }
+  .team {
+    display: inline;
+    color: var(--faint);
+    font-size: 12px;
+    margin-left: 2px;
+  }
+  .menu-btn {
+    display: none;
+  }
+  .nav-btn {
+    font-size: 13.5px;
+    padding: 8px 14px;
+  }
+}

@@ -1,0 +1,11 @@
+/* Settings / permission dialog — desktop overrides. */
+@media (min-width: 768px) {
+  .permission-dialog {
+    max-width: 480px;
+    padding: 24px;
+  }
+  .panel .primary,
+  .btn-primary {
+    padding: 11px 18px;
+  }
+}
