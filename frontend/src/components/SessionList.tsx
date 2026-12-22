@@ -1,3 +1,5 @@
+import { CloseIcon } from "./icons.js";
+
 export function SessionList({ sessions, currentId, open, onSelect, onNew, onDelete, onClose }: {
   sessions: string[];
   currentId: string | null;
@@ -36,7 +38,7 @@ export function SessionList({ sessions, currentId, open, onSelect, onNew, onDele
                 {id.slice(0, 8)}…
               </button>
               <button type="button" className="session-delete" title="Delete session" onClick={() => onDelete(id)}>
-                ×
+                <CloseIcon />
               </button>
             </li>
           ))}

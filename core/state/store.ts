@@ -1,13 +1,34 @@
-// Skye store — createStore + AppState (from state/store.ts + AppStateStore.ts).
-import type { ToolPermissionContext } from "../agent/context.js";
+type Listener = () => void
+type OnChange<T> = (args: { newState: T; oldState: T }) => void
 
-export type AppState = { toolPermissionContext: ToolPermissionContext; model: string; cwd: string; totalCostUSD: number; totalInputTokens: number; totalOutputTokens: number };
-export type Store<T> = { getState: () => T; setState: (f: (prev: T) => T) => void; subscribe: (l: () => void) => () => void };
-export function createStore<T>(initial: T): Store<T> {
-  let state = initial;
-  const listeners = new Set<() => void>();
-  return { getState: () => state, setState: (f) => { const next = f(state); if (Object.is(next, state)) return; state = next; for (const l of listeners) l(); }, subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; } };
+export type Store<T> = {
+  getState: () => T
+  setState: (updater: (prev: T) => T) => void
+  subscribe: (listener: Listener) => () => void
 }
-export function getDefaultAppState(cwd: string, model: string): AppState {
-  return { toolPermissionContext: { mode: "default", additionalWorkingDirectories: new Map(), alwaysAllowRules: [], alwaysDenyRules: [], alwaysAskRules: [], isBypassPermissionsModeAvailable: false }, model, cwd, totalCostUSD: 0, totalInputTokens: 0, totalOutputTokens: 0 };
+
+export function createStore<T>(
+  initialState: T,
+  onChange?: OnChange<T>,
+): Store<T> {
+  let state = initialState
+  const listeners = new Set<Listener>()
+
+  return {
+    getState: () => state,
+
+    setState: (updater: (prev: T) => T) => {
+      const prev = state
+      const next = updater(prev)
+      if (Object.is(next, prev)) return
+      state = next
+      onChange?.({ newState: next, oldState: prev })
+      for (const listener of listeners) listener()
+    },
+
+    subscribe: (listener: Listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
 }

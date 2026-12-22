@@ -1,3 +1,5 @@
+import { MenuIcon, LogoIcon } from "./icons.js";
+
 export function Header({ panel, onTogglePanel, onToggleSessions }: {
   panel: "transcript" | "settings" | null;
   onTogglePanel: (p: "transcript" | "settings" | null) => void;
@@ -6,8 +8,8 @@ export function Header({ panel, onTogglePanel, onToggleSessions }: {
   return (
     <header className="header">
       <div className="brand">
-        <button type="button" className="menu-btn" aria-label="Sessions" onClick={onToggleSessions}>☰</button>
-        <span className="logo">◆</span>
+        <button type="button" className="menu-btn" aria-label="Sessions" onClick={onToggleSessions}><MenuIcon /></button>
+        <span className="logo"><LogoIcon /></span>
         <h1>Skye</h1>
         <span className="team">by Cactus AI team</span>
       </div>

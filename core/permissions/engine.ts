@@ -23,7 +23,7 @@ function withBehavior(rules: PermissionRule[], behavior: Rule["behavior"], sourc
 export const hasPermissionsToUseTool: CanUseToolFn = async (
   tool: Tool,
   input: Record<string, unknown>,
-  context: ToolUseContext,
+  context: any,
   _assistant: AssistantMessage,
   _id: string,
 ): Promise<PermissionResult> => {
@@ -43,7 +43,7 @@ export const hasPermissionsToUseTool: CanUseToolFn = async (
   // 4. bypassPermissions (must be explicitly enabled at session start).
   if (mode === "bypassPermissions") return { behavior: "allow" };
   // 5. Tool's own permission check (ask → interactive approval below).
-  const toolResult = await tool.checkPermissions(input as never, context);
+  const toolResult = await tool.checkPermissions(input as never, context as any);
   if (toolResult.behavior !== "ask") return toolResult;
   // 6. acceptEdits auto-approves file edits only.
   if (mode === "acceptEdits" && (toolName === "FileWrite" || toolName === "FileEdit")) return { behavior: "allow" };

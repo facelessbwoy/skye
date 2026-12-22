@@ -1,4 +1,5 @@
 import { ModelChip } from "./ModelChip.js";
+import { ArrowUpwardIcon } from "./icons.js";
 
 export function Composer({ value, onChange, onSend, disabled, model, onOpenSettings }: {
   value: string;
@@ -25,7 +26,7 @@ export function Composer({ value, onChange, onSend, disabled, model, onOpenSetti
         />
         <ModelChip model={model} onOpenSettings={onOpenSettings} />
         <button type="submit" className="send-btn" disabled={disabled || !value.trim()} aria-label="Send">
-          ↑
+          <ArrowUpwardIcon />
         </button>
       </form>
     </div>

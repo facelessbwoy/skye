@@ -3,15 +3,17 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2022"],
     "outDir": "dist",
     "rootDir": ".",
     "strict": true,
+    "noImplicitAny": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "declaration": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
   "include": ["core/**/*", "shared/**/*", "entrypoints/**/*", "bootstrap/**/*", "types/**/*", "hooks/**/*", "query/**/*", "assistant/**/*", "components/**/*", "upstreamproxy/**/*", "bridge/**/*"],
   "exclude": ["node_modules", "dist", "frontend"]

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CheckIcon, CloseIcon, RefreshIcon, ExpandMoreIcon, ChevronRightIcon } from "./icons.js";
 
 export function ToolCallCard({ name, input, result, isError }: {
   name: string;
@@ -10,9 +11,9 @@ export function ToolCallCard({ name, input, result, isError }: {
   return (
     <div className={`tool-card ${isError ? "error" : result ? "done" : "pending"}`}>
       <button type="button" className="tool-head" onClick={() => setOpen(!open)}>
-        <span className="tool-status">{isError ? "✗" : result ? "✓" : "⟳"}</span>
+        <span className="tool-status">{isError ? <CloseIcon /> : result ? <CheckIcon /> : <RefreshIcon />}</span>
         <span className="tool-name">{name}</span>
-        <span className="tool-chevron">{open ? "▾" : "▸"}</span>
+        <span className="tool-chevron">{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}</span>
       </button>
       {open && (
         <div className="tool-body">
