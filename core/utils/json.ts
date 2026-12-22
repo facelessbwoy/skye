@@ -1,9 +1,7 @@
 import { open, readFile, stat } from 'fs/promises'
-import {
-  applyEdits,
-  modify,
-  parse as parseJsonc,
-} from 'jsonc-parser/lib/esm/main.js'
+import jsoncParser from 'jsonc-parser'
+
+const { applyEdits, modify, parse: parseJsonc } = jsoncParser
 import { stripBOM } from './jsonRead.js'
 import { logError } from './log.js'
 import { memoizeWithLRU } from './memoize.js'
