@@ -1,0 +1,25 @@
+{
+  "name": "skye",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Skye — AI agent harness by Cactus AI team",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/entrypoints/server.js",
+    "dev": "tsx entrypoints/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.40.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
