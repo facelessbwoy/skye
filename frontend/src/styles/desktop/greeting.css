@@ -1,4 +1,4 @@
-/* Greeting + chips — desktop overrides. */
+/* Greeting — desktop overrides. */
 @media (min-width: 768px) {
   .chat-intro {
     gap: 26px;
@@ -13,12 +13,6 @@
     font-size: 16px;
     margin-top: -14px;
   }
-  .chips {
-    max-width: 620px;
-    gap: 12px;
-  }
-  .chip {
-    padding: 12px 20px;
-    font-size: 14.5px;
-  }
+  
+  
 }

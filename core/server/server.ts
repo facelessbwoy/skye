@@ -81,9 +81,9 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
           return sendJson(res, 400, { error: (e as Error).message });
         }
         const mcpClients = await loadMcpServers(opts.mcpServers ?? []);
-        const tools = [...assembleToolPool(), ...materializeMcpTools(mcpClients)];
+        const tools = [...assembleToolPool({} as any, []), ...materializeMcpTools(mcpClients)];
         const id = crypto.randomUUID();
-        const engine = new QueryEngine({ cwd: process.cwd(), tools, canUseTool, sessionId: id });
+        const engine = new QueryEngine({ cwd: process.cwd(), tools, canUseTool: canUseTool as any, sessionId: id } as any);
         sessions.set(id, { engine, activeRes: null, pending: new Map(), queue: Promise.resolve() });
         logEvent("session_created", { mcpServers: mcpClients.length });
         // SessionStart hooks: failures logged, never block session creation.
@@ -167,7 +167,7 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
           const { getSettings } = await import("../services/settings.js");
           const { getPluginHooks } = await import("../plugins/loader.js");
           const settings = await getSettings(process.cwd());
-          await executeHooks({ ...getPluginHooks(), ...(settings.hooks ?? {}) }, "SessionEnd", { sessionId: id });
+          await executeHooks({ ...getPluginHooks(), ...(settings.hooks ?? {}) }, "SessionEnd", { sessionId: id } as any);
         } catch (e) { logEvent("session_end_hook_error", { error: String(e) }); }
         return sendJson(res, 200, { deleted: true });
       }

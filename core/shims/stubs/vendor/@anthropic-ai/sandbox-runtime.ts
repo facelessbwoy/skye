@@ -1,0 +1,25 @@
+// Vendor stub: @anthropic-ai/sandbox-runtime not shipped (unsupported provider/platform path).
+export type FsReadRestrictionConfig = any;
+export const FsReadRestrictionConfig: any = (..._args: any[]) => null;
+export type FsWriteRestrictionConfig = any;
+export const FsWriteRestrictionConfig: any = (..._args: any[]) => null;
+export type IgnoreViolationsConfig = any;
+export const IgnoreViolationsConfig: any = (..._args: any[]) => null;
+export type NetworkHostPattern = any;
+export const NetworkHostPattern: any = (..._args: any[]) => null;
+export type NetworkRestrictionConfig = any;
+export const NetworkRestrictionConfig: any = (..._args: any[]) => null;
+export type SandboxAskCallback = any;
+export const SandboxAskCallback: any = (..._args: any[]) => null;
+export type SandboxDependencyCheck = any;
+export const SandboxDependencyCheck: any = (..._args: any[]) => null;
+export type SandboxManager = any;
+export const SandboxManager: any = (..._args: any[]) => null;
+export type SandboxRuntimeConfig = any;
+export const SandboxRuntimeConfig: any = (..._args: any[]) => null;
+export type SandboxRuntimeConfigSchema = any;
+export const SandboxRuntimeConfigSchema: any = (..._args: any[]) => null;
+export type SandboxViolationEvent = any;
+export const SandboxViolationEvent: any = (..._args: any[]) => null;
+export type SandboxViolationStore = any;
+export const SandboxViolationStore: any = (..._args: any[]) => null;

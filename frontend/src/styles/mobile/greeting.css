@@ -1,4 +1,4 @@
-/* Greeting + suggestion chips (mobile). */
+/* Greeting (mobile). */
 .chat-intro {
   flex: 1;
   min-height: 0;
@@ -20,26 +20,4 @@
   color: var(--muted);
   font-size: 14.5px;
   margin-top: -10px;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  max-width: 480px;
-}
-.chip {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 11px 17px;
-  font-size: 14px;
-  color: var(--text);
-  box-shadow: var(--shadow);
-  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
-}
-.chip:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-lg);
 }

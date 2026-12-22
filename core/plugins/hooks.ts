@@ -1,7 +1,8 @@
 // Skye hook execution — command/prompt/agent/http hooks (from utils/hooks.ts).
 // command + http run for real; prompt/agent report unsupported instead of silently succeeding.
 import { spawn } from "node:child_process";
-import type { HookCommand, HookEvent, HooksSettings } from "../schemas/hooks.js";
+import type { HookCommand, HooksSettings } from "../schemas/hooks.js";
+import type { HookEvent } from "../entrypoints/agentSdkTypes.js";
 
 export type HookResult = { ok: boolean; output: string; blockingError?: string };
 export function getMatchingHooks(settings: HooksSettings, event: HookEvent, toolName?: string): HookCommand[] {
@@ -25,7 +26,7 @@ export async function executeHook(hook: HookCommand, input: Record<string, unkno
   }
   if (hook.type === "http") {
     try {
-      const res = await fetch(hook.url, { method: hook.method ?? "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+      const res = await fetch(hook.url, { method: (hook as any).method ?? "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
       const text = await res.text();
       if (!res.ok) return { ok: false, output: text, blockingError: `http hook ${res.status}` };
       return { ok: true, output: text };

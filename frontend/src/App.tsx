@@ -112,7 +112,7 @@ export function App() {
         <main className="main">
           {error && <div className="system-line">{error}</div>}
           {events.length === 0 && !streaming ? (
-            <Greeting onPick={setDraft} />
+            <Greeting />
           ) : (
             <MessageStream events={events} />
           )}
