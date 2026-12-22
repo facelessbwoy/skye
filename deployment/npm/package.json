@@ -1,9 +1,0 @@
-{
-  "name": "skye",
-  "version": "0.1.0",
-  "description": "Skye — AI agent harness by Cactus AI team",
-  "type": "module",
-  "main": "../../dist/entrypoints/server.js",
-  "files": ["../../dist"],
-  "license": "MIT"
-}

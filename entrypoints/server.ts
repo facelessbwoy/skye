@@ -1,4 +1,7 @@
 import { createSkyeServer } from "../core/server/server.js";
+import { wireAnalyticsFromEnv } from "../core/services/analyticsHttpSink.js";
+
+wireAnalyticsFromEnv();
 const { listen } = createSkyeServer();
 await listen();
 console.log("Skye listening");

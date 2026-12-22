@@ -17,3 +17,6 @@
 ## 0.4.0 — extraction completeness + tight loop
 - Extraction §18 addenda: queue drain semantics, task event stream, prompt caching markers, budget continuation.
 - Loop: compaction wired pre-model-call, result truncation, Stop hooks, token budget + usage accounting, abort reason, memory/skills in system prompt, prompt-cache marker, session message queue, SessionStart/SessionEnd hooks.
+
+## 0.5.0 — Phase 4: shared contract + frontend
+- shared contract v1: DTOs, discriminated SSE event union, SkyeClient; harness emits only shared DTOs (`core/api/types.ts` mapper). Frontend: session list, message stream with tool-call cards, transcript view, settings panel, permission dialog — separate reusable components; never imports `core/`. CORS enabled; analytics via `SKYE_ANALYTICS_URL` HTTP sink; vercel/npm deployment configs.

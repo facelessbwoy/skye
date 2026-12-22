@@ -30,7 +30,7 @@ export class QueryEngine {
   getState(): AppState { return this.store.getState(); }
   abort(): void { this.abortController.abort(); }
 
-  async *submitMessage(prompt: string): AsyncGenerator<EngineEvent> {
+  async *submitMessage(prompt: string): AsyncGenerator<EngineEvent, Terminal> {
     const settings = await getSettings(this.config.cwd);
     this.store.setState((s) => ({
       ...s,
@@ -48,7 +48,7 @@ export class QueryEngine {
     // UserPromptSubmit hooks may veto the prompt before it reaches the model.
     const promptHookResults = await executeHooks(hooks, "UserPromptSubmit", { prompt });
     const blocked = promptHookResults.find((r) => r.blockingError);
-    if (blocked) { yield { type: "prompt_blocked", error: blocked.blockingError } as StreamEvent; return; }
+    if (blocked) { yield { type: "prompt_blocked", error: blocked.blockingError } as StreamEvent; return { reason: "prompt_blocked" }; }
 
     this.messages.push({ type: "user", uuid: randomUUID(), timestamp: new Date().toISOString(), message: { role: "user", content: prompt } } as Message);
     const systemPrompt = await getFullSystemPrompt(this.config.tools as unknown as { name: string }[], this.store.getState().model, this.config.cwd);
@@ -70,7 +70,7 @@ export class QueryEngine {
       updateAttributionState: () => {},
     };
     const client = createClient(this.config.apiKey);
-    yield* query({
+    const terminal = yield* query({
       messages: this.messages,
       systemPrompt,
       canUseTool: this.config.canUseTool,
@@ -84,5 +84,6 @@ export class QueryEngine {
     });
     await recordTranscript(this.sessionId, this.messages);
     logEvent("session_complete", { turns: this.messages.length });
+    return terminal;
   }
 }

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "cd ../.. && npm ci && cd frontend && npm ci",
+  "buildCommand": "cd ../.. && npm run build && cd frontend && npx vite build",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
+  ],
+  "env": {
+    "VITE_SKYE_HARNESS_URL": "@skye_harness_url"
+  }
+}

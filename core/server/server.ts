@@ -7,6 +7,8 @@ import { materializeMcpTools } from "../tools/mcpTool.js";
 import { loadMcpServers, type McpServerConfig } from "../tools/mcp.js";
 import { hasPermissionsToUseTool } from "../permissions/engine.js";
 import { executeHooks } from "../plugins/hooks.js";
+import { toSharedEvent } from "../api/types.js";
+import { getSettings, updateSettings } from "../services/settings.js";
 import type { PermissionResult } from "../tools/tool.js";
 import { logEvent } from "../services/analytics.js";
 
@@ -14,7 +16,7 @@ type PendingPermission = { resolve: (r: PermissionResult) => void; timer: NodeJS
 type SessionRecord = { engine: QueryEngine; activeRes: ServerResponse | null; pending: Map<string, PendingPermission>; queue: Promise<void> };
 const PERMISSION_TIMEOUT_MS = 120_000;
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); }
+function sendJson(res: ServerResponse, status: number, body: unknown): void { res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type" }); res.end(JSON.stringify(body)); }
 function readBody(req: IncomingMessage): Promise<string> { return new Promise((resolve) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => resolve(d)); }); }
 
 export type SkyeServerOptions = { apiKey?: string; model?: string; port?: number; mcpServers?: McpServerConfig[] };
@@ -40,7 +42,15 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
+      if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type" }); return res.end(); }
       if (req.method === "GET" && url.pathname === "/health") return sendJson(res, 200, { ok: true, agent: "Skye", team: "Cactus AI" });
+
+      if (req.method === "GET" && url.pathname === "/settings") return sendJson(res, 200, { settings: await getSettings(process.cwd()) });
+      if (req.method === "PUT" && url.pathname === "/settings") {
+        const patch = JSON.parse((await readBody(req)) || "{}") as Record<string, unknown>;
+        await updateSettings(process.cwd(), patch);
+        return sendJson(res, 200, { settings: await getSettings(process.cwd()) });
+      }
 
       if (req.method === "GET" && url.pathname === "/sessions") return sendJson(res, 200, { sessions: [...sessions.keys()] });
 
@@ -66,7 +76,7 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
         const record = sessions.get(msgMatch[1]!);
         if (!record) return sendJson(res, 404, { error: "session not found" });
         const body = JSON.parse((await readBody(req)) || "{}") as { prompt?: string };
-        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no", "access-control-allow-origin": "*" });
         res.write(": skye stream\n\n");
         // Per-session queue: overlapping message POSTs serialize (source: message queue semantics).
         const onClose = () => { for (const [, p] of record.pending) { clearTimeout(p.timer); p.resolve({ behavior: "deny", message: "Client disconnected" }); } record.pending.clear(); };
@@ -74,12 +84,22 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
         const turn = async () => {
           record.activeRes = res;
           try {
-            for await (const event of record.engine.submitMessage(body.prompt ?? "")) {
-              if (res.writableEnded) break;
-              res.write(`data: ${JSON.stringify(event)}\n\n`);
+            const it = record.engine.submitMessage(body.prompt ?? "");
+            for (;;) {
+              const r = await it.next();
+              if (r.done) {
+                const terminal = r.value as { reason?: string } | undefined;
+                if (terminal?.reason && !res.writableEnded) res.write(`data: ${JSON.stringify({ type: "terminal", reason: terminal.reason })}\n\n`);
+                break;
+              }
+              if (res.writableEnded) { await it.return(undefined as never); break; }
+              res.write(`data: ${JSON.stringify(toSharedEvent(r.value))}\n\n`);
             }
           } catch (e) {
-            if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: "error", error: String(e) })}\n\n`);
+            if (!res.writableEnded) {
+              res.write(`data: ${JSON.stringify({ type: "error", error: String(e) })}\n\n`);
+              res.write(`data: ${JSON.stringify({ type: "terminal", reason: "engine_error" })}\n\n`);
+            }
           } finally {
             record.activeRes = null;
             if (!res.writableEnded) res.end();

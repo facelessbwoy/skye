@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Skye — AI agent harness by Cactus AI team",
+  "description": "Skye \u2014 AI agent harness by Cactus AI team",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/entrypoints/server.js",
@@ -21,5 +21,9 @@
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ]
 }
