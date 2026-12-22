@@ -11,6 +11,8 @@ export default defineConfig({
       "/sessions": { target: "http://localhost:8787", changeOrigin: true },
       "/health": { target: "http://localhost:8787", changeOrigin: true },
       "/settings": { target: "http://localhost:8787", changeOrigin: true },
+      "/providers": { target: "http://localhost:8787", changeOrigin: true },
+      "/models": { target: "http://localhost:8787", changeOrigin: true },
     },
   },
 });
