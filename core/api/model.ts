@@ -44,8 +44,10 @@ export function toApiMessages(messages: Message[]): ApiMessage[] {
 }
 
 export async function* streamModel(client: Anthropic, opts: ModelOptions): AsyncGenerator<ModelEvent> {
+  // Prompt caching: one stable cache_control marker on the system block (source: exactly one marker per request).
+  const systemBlock: Anthropic.TextBlockParam[] = [{ type: "text", text: opts.systemPrompt.join("\n\n"), cache_control: { type: "ephemeral" } }];
   const stream = client.messages.stream(
-    { model: opts.model, max_tokens: opts.maxTokens ?? 8192, system: opts.systemPrompt.join("\n\n"), messages: toApiMessages(opts.messages) as Anthropic.MessageParam[], tools: opts.tools },
+    { model: opts.model, max_tokens: opts.maxTokens ?? 8192, system: systemBlock, messages: toApiMessages(opts.messages) as Anthropic.MessageParam[], tools: opts.tools },
     { signal: opts.signal },
   );
   for await (const event of stream) {

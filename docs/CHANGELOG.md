@@ -13,3 +13,7 @@
 - MCP client: real HTTP session handling (`mcp-session-id`, SSE-framed responses, `notifications/initialized`), stdio error propagation; MCP tools materialized as `mcp__*` and always require approval.
 - OAuth refresh uses `SKYE_OAUTH_TOKEN_URL` env (no placeholder endpoints). Transcript recording fixed to use HTTP session id.
 - Frontend: real SSE client, permission dialog wired to approval endpoint, vite proxy, production build verified.
+
+## 0.4.0 — extraction completeness + tight loop
+- Extraction §18 addenda: queue drain semantics, task event stream, prompt caching markers, budget continuation.
+- Loop: compaction wired pre-model-call, result truncation, Stop hooks, token budget + usage accounting, abort reason, memory/skills in system prompt, prompt-cache marker, session message queue, SessionStart/SessionEnd hooks.

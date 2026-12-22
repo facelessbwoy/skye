@@ -1,9 +1,11 @@
-// Skye query loop — stream → hooks → permissions → tools → repeat until no tool_use.
+// Skye query loop — tight loop: compact → stream → hooks → permissions → tools → repeat.
+// Mirrors source queryLoop ordering: tool-result budget → microcompact → autocompact → model → tools.
 import type { Message, AssistantMessage, StreamEvent } from "../schemas/message.js";
 import { findToolByName, type CanUseToolFn, type Tools } from "../tools/tool.js";
 import type { ToolUseContext } from "./context.js";
-import { streamModel, buildApiTools, type ModelEvent } from "../api/model.js";
-import { executePreToolHooks, executePostToolHooks } from "../plugins/hooks.js";
+import { streamModel, buildApiTools } from "../api/model.js";
+import { executePreToolHooks, executePostToolHooks, executeHooks } from "../plugins/hooks.js";
+import { autoCompactIfNeeded, microcompactMessages } from "../context/compact.js";
 import type { HooksSettings } from "../schemas/hooks.js";
 import type Anthropic from "@anthropic-ai/sdk";
 
@@ -16,6 +18,8 @@ export type QueryParams = {
   maxTurns?: number;
   client: Anthropic;
   hooks: HooksSettings;
+  tokenBudget?: number;
+  onUsage?: (usage: { inputTokens: number; outputTokens: number }) => void;
 };
 export type Terminal = { reason: string };
 export type QueryEvent = Message | StreamEvent | Terminal;
@@ -23,15 +27,32 @@ export type QueryEvent = Message | StreamEvent | Terminal;
 function toolResultMessage(toolUseId: string, content: string, isError = false): Message {
   return { type: "user", uuid: crypto.randomUUID(), timestamp: new Date().toISOString(), message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolUseId, content, is_error: isError }] } } as Message;
 }
+function truncateToBudget(content: string, maxChars: number): string {
+  if (content.length <= maxChars) return content;
+  return content.slice(0, maxChars) + `\n\n[truncated at ${maxChars} chars]`;
+}
 
 export async function* query(params: QueryParams): AsyncGenerator<QueryEvent, Terminal> {
   let messages = [...params.messages];
   let turn = 0;
+  let totalInput = 0;
+  let totalOutput = 0;
   const maxTurns = params.maxTurns ?? 20;
   const apiTools = await buildApiTools(params.toolUseContext.options.tools as Tools);
   while (true) {
     turn++;
+    if (params.toolUseContext.abortController.signal.aborted) return { reason: "aborted" };
     if (turn > maxTurns) return { reason: "max_turns" };
+    if (params.tokenBudget && totalInput + totalOutput >= params.tokenBudget) return { reason: "token_budget" };
+
+    // Context hygiene before every model call (source ordering: microcompact → autocompact).
+    messages = await microcompactMessages(messages);
+    const compaction = await autoCompactIfNeeded(messages);
+    if (compaction.compacted) {
+      messages = compaction.messages;
+      yield { type: "compacted", messageCount: messages.length } as StreamEvent;
+    }
+
     const assistantMessages: AssistantMessage[] = [];
     const toolUseBlocks: { id: string; name: string; input: Record<string, unknown> }[] = [];
     try {
@@ -40,15 +61,30 @@ export async function* query(params: QueryParams): AsyncGenerator<QueryEvent, Te
         const msg = event.message as AssistantMessage;
         yield msg;
         assistantMessages.push(msg);
+        const usage = (msg.message as { usage?: Record<string, number> }).usage;
+        if (usage) {
+          totalInput += usage.input_tokens ?? 0;
+          totalOutput += usage.output_tokens ?? 0;
+          params.onUsage?.({ inputTokens: usage.input_tokens ?? 0, outputTokens: usage.output_tokens ?? 0 });
+        }
         for (const b of msg.message.content as unknown as { type: string; id?: string; name?: string; input?: Record<string, unknown> }[]) {
           if (b.type === "tool_use" && b.id && b.name) toolUseBlocks.push({ id: b.id, name: b.name, input: b.input ?? {} });
         }
       }
     } catch (e) {
+      if (params.toolUseContext.abortController.signal.aborted) return { reason: "aborted" };
       yield { type: "error", error: String(e) } as StreamEvent;
       return { reason: "api_error" };
     }
-    if (toolUseBlocks.length === 0) return { reason: "completed" };
+
+    if (toolUseBlocks.length === 0) {
+      // Stop hooks run when the model finishes without tool calls (source: query/stopHooks.ts).
+      const stopResults = await executeHooks(params.hooks, "Stop", { reason: "completed", turns: turn });
+      const stopErr = stopResults.find((r) => r.blockingError);
+      if (stopErr) yield { type: "hook_warning", hook: "Stop", error: stopErr.blockingError } as StreamEvent;
+      return { reason: "completed" };
+    }
+
     const toolResults: Message[] = [];
     for (const block of toolUseBlocks) {
       const tool = findToolByName(params.toolUseContext.options.tools as Tools, block.name);
@@ -67,12 +103,13 @@ export async function* query(params: QueryParams): AsyncGenerator<QueryEvent, Te
       try {
         const parsed = tool.inputSchema.parse(block.input);
         const result = await tool.call(parsed, params.toolUseContext, params.canUseTool, parent);
-        resultContent = String(result.content);
-        if (result.isError) {
-          toolResults.push(tool.mapToolResultToToolResultBlockParam(result.content, block.id) as unknown as Message);
-          continue;
+        resultContent = truncateToBudget(String(result.content), tool.maxResultSizeChars);
+        let blockParam = tool.mapToolResultToToolResultBlockParam(result.isError ? resultContent : result.content, block.id);
+        if (typeof blockParam.content === "string" && blockParam.content.length > tool.maxResultSizeChars) {
+          blockParam = { ...blockParam, content: truncateToBudget(blockParam.content, tool.maxResultSizeChars) };
         }
-        toolResults.push({ type: "user", uuid: crypto.randomUUID(), timestamp: new Date().toISOString(), message: { role: "user", content: [tool.mapToolResultToToolResultBlockParam(result.content, block.id)] } } as Message);
+        if (result.isError) { toolResults.push(blockParam as unknown as Message); continue; }
+        toolResults.push({ type: "user", uuid: crypto.randomUUID(), timestamp: new Date().toISOString(), message: { role: "user", content: [blockParam] } } as Message);
       } catch (e) {
         toolResults.push(toolResultMessage(block.id, String(e), true));
         continue;

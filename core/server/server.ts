@@ -6,11 +6,12 @@ import { assembleToolPool } from "../tools/registry.js";
 import { materializeMcpTools } from "../tools/mcpTool.js";
 import { loadMcpServers, type McpServerConfig } from "../tools/mcp.js";
 import { hasPermissionsToUseTool } from "../permissions/engine.js";
+import { executeHooks } from "../plugins/hooks.js";
 import type { PermissionResult } from "../tools/tool.js";
 import { logEvent } from "../services/analytics.js";
 
 type PendingPermission = { resolve: (r: PermissionResult) => void; timer: NodeJS.Timeout };
-type SessionRecord = { engine: QueryEngine; activeRes: ServerResponse | null; pending: Map<string, PendingPermission> };
+type SessionRecord = { engine: QueryEngine; activeRes: ServerResponse | null; pending: Map<string, PendingPermission>; queue: Promise<void> };
 const PERMISSION_TIMEOUT_MS = 120_000;
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); }
@@ -48,8 +49,15 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
         const tools = [...assembleToolPool(), ...materializeMcpTools(mcpClients)];
         const id = crypto.randomUUID();
         const engine = new QueryEngine({ cwd: process.cwd(), tools, model: opts.model ?? process.env.SKYE_MODEL ?? "claude-sonnet-4-5", apiKey: opts.apiKey, canUseTool, sessionId: id });
-        sessions.set(id, { engine, activeRes: null, pending: new Map() });
+        sessions.set(id, { engine, activeRes: null, pending: new Map(), queue: Promise.resolve() });
         logEvent("session_created", { mcpServers: mcpClients.length });
+        // SessionStart hooks: failures logged, never block session creation.
+        try {
+          const { getSettings } = await import("../services/settings.js");
+          const { getPluginHooks } = await import("../plugins/loader.js");
+          const settings = await getSettings(process.cwd());
+          await executeHooks({ ...getPluginHooks(), ...(settings.hooks ?? {}) }, "SessionStart", { sessionId: id, cwd: process.cwd() });
+        } catch (e) { logEvent("session_start_hook_error", { error: String(e) }); }
         return sendJson(res, 201, { id });
       }
 
@@ -60,19 +68,25 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
         const body = JSON.parse((await readBody(req)) || "{}") as { prompt?: string };
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
         res.write(": skye stream\n\n");
-        record.activeRes = res;
-        const onClose = () => { record.activeRes = null; for (const [, p] of record.pending) { clearTimeout(p.timer); p.resolve({ behavior: "deny", message: "Client disconnected" }); } record.pending.clear(); };
+        // Per-session queue: overlapping message POSTs serialize (source: message queue semantics).
+        const onClose = () => { for (const [, p] of record.pending) { clearTimeout(p.timer); p.resolve({ behavior: "deny", message: "Client disconnected" }); } record.pending.clear(); };
         req.on("close", onClose);
-        try {
-          for await (const event of record.engine.submitMessage(body.prompt ?? "")) {
-            if (res.writableEnded) break;
-            res.write(`data: ${JSON.stringify(event)}\n\n`);
+        const turn = async () => {
+          record.activeRes = res;
+          try {
+            for await (const event of record.engine.submitMessage(body.prompt ?? "")) {
+              if (res.writableEnded) break;
+              res.write(`data: ${JSON.stringify(event)}\n\n`);
+            }
+          } catch (e) {
+            if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: "error", error: String(e) })}\n\n`);
+          } finally {
+            record.activeRes = null;
+            if (!res.writableEnded) res.end();
           }
-        } catch (e) {
-          res.write(`data: ${JSON.stringify({ type: "error", error: String(e) })}\n\n`);
-        }
-        if (!res.writableEnded) res.end();
-        record.activeRes = null;
+        };
+        record.queue = record.queue.then(turn, turn);
+        await record.queue;
         return;
       }
 
@@ -103,6 +117,13 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
         if (!record) return sendJson(res, 404, { error: "session not found" });
         record.engine.abort();
         sessions.delete(id!);
+        // SessionEnd hooks: failures logged, never block deletion.
+        try {
+          const { getSettings } = await import("../services/settings.js");
+          const { getPluginHooks } = await import("../plugins/loader.js");
+          const settings = await getSettings(process.cwd());
+          await executeHooks({ ...getPluginHooks(), ...(settings.hooks ?? {}) }, "SessionEnd", { sessionId: id });
+        } catch (e) { logEvent("session_end_hook_error", { error: String(e) }); }
         return sendJson(res, 200, { deleted: true });
       }
 

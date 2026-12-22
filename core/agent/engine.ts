@@ -70,7 +70,18 @@ export class QueryEngine {
       updateAttributionState: () => {},
     };
     const client = createClient(this.config.apiKey);
-    yield* query({ messages: this.messages, systemPrompt, canUseTool: this.config.canUseTool, toolUseContext: ctx, model: state.model, maxTurns: this.config.maxTurns, client, hooks });
+    yield* query({
+      messages: this.messages,
+      systemPrompt,
+      canUseTool: this.config.canUseTool,
+      toolUseContext: ctx,
+      model: state.model,
+      maxTurns: this.config.maxTurns,
+      client,
+      hooks,
+      tokenBudget: settings.tokenBudget,
+      onUsage: (u) => this.store.setState((s) => ({ ...s, totalInputTokens: s.totalInputTokens + u.inputTokens, totalOutputTokens: s.totalOutputTokens + u.outputTokens })),
+    });
     await recordTranscript(this.sessionId, this.messages);
     logEvent("session_complete", { turns: this.messages.length });
   }

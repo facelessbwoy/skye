@@ -9,6 +9,7 @@ export type Settings = {
   model?: string;
   permissionMode?: PermissionMode;
   language?: string;
+  tokenBudget?: number;
   allowRules?: PermissionRule[];
   denyRules?: PermissionRule[];
   askRules?: PermissionRule[];

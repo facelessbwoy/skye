@@ -342,3 +342,10 @@ Keep: `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`, `zod`, `lodash-es` (memo
 2. `core/context/*` + `core/memory/*` + `core/skills/*` + `core/permissions/*` + `core/plugins/hooks.ts`. → Full prompt, memory, skills, security.
 3. `core/tools/mcp/*` + `core/agent/agents.ts` + `core/tasks/*` + `core/plugins/loader.ts` + `core/coordinator/*`. → Subagents, MCP, plugins.
 4. `frontend/` + `shared/` + `deployment/` + analytics sink. → HTTP product.
+
+## 18. Addenda (completeness pass — queue drain, task events, prompt caching, budget continuation)
+
+- **Queue drain (`utils/queueProcessor.ts`)** — between turns `processQueueIfReady()` drains `messageQueueManager`: slash commands (`/…`) execute one-at-a-time via `executeInput` (preserve per-command error isolation); non-slash items batch by mode (prompt vs task-notification never mixed); subagent-addressed items are skipped so they don't stall the main queue. Caller re-invokes after each turn until empty.
+- **Task events (`utils/sdkEventQueue.ts`)** — `system` events `task_started` / `task_progress` (usage, tool_uses, duration_ms, workflow_progress deltas) / `task_notification` (completed|failed|stopped + output_file + summary) are queued and drained directly into the output stream — they do NOT parse through the XML notification path and do NOT trigger the LLM loop. VS Code/consumers use them to update subagent panels.
+- **Prompt caching (`services/api/claude.ts`)** — `cache_control: ephemeral` markers: exactly one message-level marker per request (last message carrying it); tools carry cache_control via toolSchemas; system/prompt changes that bust cache cost ~20K tokens per flip, so chrome (`getCacheControl({querySource})`) is kept stable mid-session.
+- **Budget continuation (`query/tokenBudget.ts` + `utils/tokenBudget.ts`)** — `createBudgetTracker()`; when turn tokens hit `COMPLETION_THRESHOLD` (0.9 × budget) a nudge message continues the turn until budget exhaustion or diminishing returns (`DIMINISHING_THRESHOLD` = 500 delta tokens), then emits a completion event.
