@@ -9,5 +9,5 @@ export function createStore<T>(initial: T): Store<T> {
   return { getState: () => state, setState: (f) => { const next = f(state); if (Object.is(next, state)) return; state = next; for (const l of listeners) l(); }, subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; } };
 }
 export function getDefaultAppState(cwd: string, model: string): AppState {
-  return { toolPermissionContext: { mode: "default", additionalWorkingDirectories: new Map(), alwaysAllowRules: {}, alwaysDenyRules: {}, alwaysAskRules: {}, isBypassPermissionsModeAvailable: false }, model, cwd, totalCostUSD: 0, totalInputTokens: 0, totalOutputTokens: 0 };
+  return { toolPermissionContext: { mode: "default", additionalWorkingDirectories: new Map(), alwaysAllowRules: [], alwaysDenyRules: [], alwaysAskRules: [], isBypassPermissionsModeAvailable: false }, model, cwd, totalCostUSD: 0, totalInputTokens: 0, totalOutputTokens: 0 };
 }

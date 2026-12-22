@@ -1,4 +1,5 @@
-// Skye hook execution — command/prompt/agent/http (simplified from utils/hooks.ts).
+// Skye hook execution — command/prompt/agent/http hooks (from utils/hooks.ts).
+// command + http run for real; prompt/agent report unsupported instead of silently succeeding.
 import { spawn } from "node:child_process";
 import type { HookCommand, HookEvent, HooksSettings } from "../schemas/hooks.js";
 
@@ -23,12 +24,22 @@ export async function executeHook(hook: HookCommand, input: Record<string, unkno
     });
   }
   if (hook.type === "http") {
-    try { const r = await fetch(hook.url, { method: hook.method ?? "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) }); return { ok: r.ok, output: await r.text() }; }
-    catch (e) { return { ok: false, output: String(e) }; }
+    try {
+      const res = await fetch(hook.url, { method: hook.method ?? "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+      const text = await res.text();
+      if (!res.ok) return { ok: false, output: text, blockingError: `http hook ${res.status}` };
+      return { ok: true, output: text };
+    } catch (e) { return { ok: false, output: String(e), blockingError: String(e) }; }
   }
-  return { ok: true, output: "" };
+  return { ok: false, output: "", blockingError: `hook type '${hook.type}' is not supported by this Skye build` };
+}
+export async function executeHooks(settings: HooksSettings, event: HookEvent, payload: Record<string, unknown>, toolName?: string): Promise<HookResult[]> {
+  const hooks = getMatchingHooks(settings, event, toolName);
+  return Promise.all(hooks.map((h) => executeHook(h, payload)));
 }
 export async function executePreToolHooks(settings: HooksSettings, toolName: string, input: Record<string, unknown>): Promise<HookResult[]> {
-  const hooks = getMatchingHooks(settings, "PreToolUse", toolName);
-  return Promise.all(hooks.map((h) => executeHook(h, { toolName, input })));
+  return executeHooks(settings, "PreToolUse", { toolName, input }, toolName);
+}
+export async function executePostToolHooks(settings: HooksSettings, toolName: string, input: Record<string, unknown>, output: string): Promise<HookResult[]> {
+  return executeHooks(settings, "PostToolUse", { toolName, input, output }, toolName);
 }

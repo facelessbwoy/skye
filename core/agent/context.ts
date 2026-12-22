@@ -2,7 +2,15 @@
 import type { Message } from "../schemas/message.js";
 import type { Tools } from "../tools/tool.js";
 
-export type ToolPermissionContext = { mode: "default" | "acceptEdits" | "bypassPermissions" | "plan" | "auto" | "dontAsk"; additionalWorkingDirectories: Map<string, unknown>; alwaysAllowRules: Record<string, unknown>; alwaysDenyRules: Record<string, unknown>; alwaysAskRules: Record<string, unknown>; isBypassPermissionsModeAvailable: boolean };
+export type PermissionRule = { toolName: string; pattern?: string };
+export type ToolPermissionContext = {
+  mode: "default" | "acceptEdits" | "bypassPermissions" | "plan" | "auto" | "dontAsk";
+  additionalWorkingDirectories: Map<string, unknown>;
+  alwaysAllowRules: PermissionRule[];
+  alwaysDenyRules: PermissionRule[];
+  alwaysAskRules: PermissionRule[];
+  isBypassPermissionsModeAvailable: boolean;
+};
 export type ToolUseContext = {
   options: { commands: unknown[]; mainLoopModel: string; tools: Tools; thinkingConfig: { type: string }; mcpClients: unknown[]; isNonInteractiveSession: boolean; agentDefinitions: { activeAgents: unknown[]; allAgents: unknown[] }; customSystemPrompt?: string; appendSystemPrompt?: string };
   abortController: AbortController;

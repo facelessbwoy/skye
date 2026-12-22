@@ -15,6 +15,7 @@ export type Tool<Input extends AnyObject = AnyObject, Output = unknown, P = unkn
   searchHint?: string;
   isMcp?: boolean;
   inputSchema: Input;
+  inputJsonSchema?: unknown;
   outputSchema?: z.ZodType<unknown>;
   maxResultSizeChars: number;
   call(args: z.infer<Input>, context: ToolUseContext, canUseTool: CanUseToolFn, parentMessage: AssistantMessage, onProgress?: ToolCallProgress<P>): Promise<ToolResult<Output>>;

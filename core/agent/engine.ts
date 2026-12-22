@@ -1,31 +1,77 @@
-// Skye QueryEngine — session lifecycle (simplified submitMessage).
+// Skye QueryEngine — session lifecycle: settings → hooks → prompt → transcript → query.
 import { randomUUID } from "node:crypto";
-import type { Message } from "../schemas/message.js";
+import type { Message, StreamEvent } from "../schemas/message.js";
 import type { CanUseToolFn, Tools } from "../tools/tool.js";
 import type { ToolUseContext } from "./context.js";
 import { getFullSystemPrompt } from "../context/prompt.js";
 import { recordTranscript } from "../state/transcript.js";
 import { getMemoryBaseDir } from "../memory/paths.js";
 import { getAttachmentMessages } from "../context/attachments.js";
+import { getSettings } from "../services/settings.js";
+import { getPluginHooks } from "../plugins/loader.js";
+import { executeHooks } from "../plugins/hooks.js";
+import { createStore, getDefaultAppState, type AppState, type Store } from "../state/store.js";
 import { logEvent } from "../services/analytics.js";
-import { query } from "./loop.js";
+import { query, type Terminal } from "./loop.js";
 import { createClient } from "../api/model.js";
 
 export type EngineConfig = { cwd: string; tools: Tools; model: string; canUseTool: CanUseToolFn; apiKey?: string; maxTurns?: number; sessionId?: string };
+export type EngineEvent = Message | StreamEvent | Terminal;
+
 export class QueryEngine {
   readonly sessionId: string;
   private messages: Message[] = [];
   private abortController = new AbortController();
-  constructor(private config: EngineConfig) { this.sessionId = config.sessionId ?? randomUUID(); }
-  async *submitMessage(prompt: string): AsyncGenerator<Message | { reason: string }> {
+  private store: Store<AppState>;
+  constructor(private config: EngineConfig) {
+    this.sessionId = config.sessionId ?? randomUUID();
+    this.store = createStore(getDefaultAppState(config.cwd, config.model));
+  }
+  getState(): AppState { return this.store.getState(); }
+  abort(): void { this.abortController.abort(); }
+
+  async *submitMessage(prompt: string): AsyncGenerator<EngineEvent> {
+    const settings = await getSettings(this.config.cwd);
+    this.store.setState((s) => ({
+      ...s,
+      model: settings.model ?? s.model,
+      toolPermissionContext: {
+        ...s.toolPermissionContext,
+        mode: settings.permissionMode ?? s.toolPermissionContext.mode,
+        alwaysAllowRules: settings.allowRules ?? [],
+        alwaysDenyRules: settings.denyRules ?? [],
+        alwaysAskRules: settings.askRules ?? [],
+      },
+    }));
+    const hooks = { ...getPluginHooks(), ...(settings.hooks ?? {}) };
+
+    // UserPromptSubmit hooks may veto the prompt before it reaches the model.
+    const promptHookResults = await executeHooks(hooks, "UserPromptSubmit", { prompt });
+    const blocked = promptHookResults.find((r) => r.blockingError);
+    if (blocked) { yield { type: "prompt_blocked", error: blocked.blockingError } as StreamEvent; return; }
+
     this.messages.push({ type: "user", uuid: randomUUID(), timestamp: new Date().toISOString(), message: { role: "user", content: prompt } } as Message);
-    const defaultSystemPrompt = await getFullSystemPrompt(this.config.tools as unknown as { name: string }[], this.config.model, this.config.cwd);
+    const systemPrompt = await getFullSystemPrompt(this.config.tools as unknown as { name: string }[], this.store.getState().model, this.config.cwd);
     this.messages.push(...await getAttachmentMessages({ memoryDir: getMemoryBaseDir(this.config.cwd), queued: [], hookResults: [] }));
     await recordTranscript(this.sessionId, this.messages);
     logEvent("session_submit", { tools: this.config.tools.length });
-    const ctx: ToolUseContext = { options: { commands: [], mainLoopModel: this.config.model, tools: this.config.tools, thinkingConfig: { type: "disabled" }, mcpClients: [], isNonInteractiveSession: true, agentDefinitions: { activeAgents: [], allAgents: [] } }, abortController: this.abortController, readFileState: new Map(), getAppState: () => ({ toolPermissionContext: { mode: "default", additionalWorkingDirectories: new Map(), alwaysAllowRules: {}, alwaysDenyRules: {}, alwaysAskRules: {}, isBypassPermissionsModeAvailable: false } }), setAppState: () => {}, messages: this.messages, setInProgressToolUseIDs: () => {}, setResponseLength: () => {}, updateFileHistoryState: () => {}, updateAttributionState: () => {} };
+
+    const state = this.store.getState();
+    const ctx: ToolUseContext = {
+      options: { commands: [], mainLoopModel: state.model, tools: this.config.tools, thinkingConfig: { type: "disabled" }, mcpClients: [], isNonInteractiveSession: true, agentDefinitions: { activeAgents: [], allAgents: [] } },
+      abortController: this.abortController,
+      readFileState: new Map(),
+      getAppState: () => this.store.getState(),
+      setAppState: (f) => this.store.setState((prev) => ({ ...prev, ...f({ toolPermissionContext: prev.toolPermissionContext }) })),
+      messages: this.messages,
+      setInProgressToolUseIDs: () => {},
+      setResponseLength: () => {},
+      updateFileHistoryState: () => {},
+      updateAttributionState: () => {},
+    };
     const client = createClient(this.config.apiKey);
-    yield* query({ messages: this.messages, systemPrompt: defaultSystemPrompt, userContext: {}, canUseTool: this.config.canUseTool, toolUseContext: ctx, model: this.config.model, maxTurns: this.config.maxTurns, client });
+    yield* query({ messages: this.messages, systemPrompt, canUseTool: this.config.canUseTool, toolUseContext: ctx, model: state.model, maxTurns: this.config.maxTurns, client, hooks });
     await recordTranscript(this.sessionId, this.messages);
+    logEvent("session_complete", { turns: this.messages.length });
   }
 }
