@@ -13,9 +13,9 @@ import { executeHooks } from "../plugins/hooks.js";
 import { createStore, getDefaultAppState, type AppState, type Store } from "../state/store.js";
 import { logEvent } from "../services/analytics.js";
 import { query, type Terminal } from "./loop.js";
-import { createClient } from "../api/model.js";
+import { resolveModelProvider } from "../api/provider/registry.js";
 
-export type EngineConfig = { cwd: string; tools: Tools; model: string; canUseTool: CanUseToolFn; apiKey?: string; maxTurns?: number; sessionId?: string };
+export type EngineConfig = { cwd: string; tools: Tools; canUseTool: CanUseToolFn; maxTurns?: number; sessionId?: string };
 export type EngineEvent = Message | StreamEvent | Terminal;
 
 export class QueryEngine {
@@ -25,16 +25,23 @@ export class QueryEngine {
   private store: Store<AppState>;
   constructor(private config: EngineConfig) {
     this.sessionId = config.sessionId ?? randomUUID();
-    this.store = createStore(getDefaultAppState(config.cwd, config.model));
+    this.store = createStore(getDefaultAppState(config.cwd, ""));
   }
   getState(): AppState { return this.store.getState(); }
   abort(): void { this.abortController.abort(); }
 
   async *submitMessage(prompt: string): AsyncGenerator<EngineEvent, Terminal> {
     const settings = await getSettings(this.config.cwd);
+    let resolved: ReturnType<typeof resolveModelProvider>;
+    try {
+      resolved = resolveModelProvider(settings);
+    } catch (e) {
+      yield { type: "error", error: (e as Error).message } as StreamEvent;
+      return { reason: "not_configured" };
+    }
     this.store.setState((s) => ({
       ...s,
-      model: settings.model ?? s.model,
+      model: resolved.model,
       toolPermissionContext: {
         ...s.toolPermissionContext,
         mode: settings.permissionMode ?? s.toolPermissionContext.mode,
@@ -69,7 +76,6 @@ export class QueryEngine {
       updateFileHistoryState: () => {},
       updateAttributionState: () => {},
     };
-    const client = createClient(this.config.apiKey);
     const terminal = yield* query({
       messages: this.messages,
       systemPrompt,
@@ -77,7 +83,8 @@ export class QueryEngine {
       toolUseContext: ctx,
       model: state.model,
       maxTurns: this.config.maxTurns,
-      client,
+      provider: resolved.provider,
+      providerConfig: resolved.config,
       hooks,
       tokenBudget: settings.tokenBudget,
       onUsage: (u) => this.store.setState((s) => ({ ...s, totalInputTokens: s.totalInputTokens + u.inputTokens, totalOutputTokens: s.totalOutputTokens + u.outputTokens })),

@@ -3,6 +3,7 @@
 import type {
   SessionEvent, CreateSessionResponse, SessionListResponse, TranscriptResponse,
   SettingsDTO, SettingsResponse, HealthResponse, MessageDTO,
+  ProvidersResponse, ProviderInfo, ModelsResponse, ModelInfo,
 } from "./types.js";
 
 export class SkyeClient {
@@ -64,6 +65,17 @@ export class SkyeClient {
     const r = await fetch(this.url(`/sessions/${sessionId}/transcript`));
     if (!r.ok) throw new Error(`fetchTranscript failed: ${r.status}`);
     return (await r.json() as TranscriptResponse).messages;
+  }
+  async listProviders(): Promise<ProviderInfo[]> {
+    const r = await fetch(this.url("/providers"));
+    if (!r.ok) throw new Error(`listProviders failed: ${r.status}`);
+    return (await r.json() as ProvidersResponse).providers;
+  }
+  async listModels(providerId?: string): Promise<ModelInfo[]> {
+    const qs = providerId ? `?provider=${encodeURIComponent(providerId)}` : "";
+    const r = await fetch(this.url(`/models${qs}`));
+    if (!r.ok) throw new Error(`listModels failed: ${r.status} ${(await r.text())}`);
+    return (await r.json() as ModelsResponse).models;
   }
   async getSettings(): Promise<SettingsDTO> {
     const r = await fetch(this.url("/settings"));

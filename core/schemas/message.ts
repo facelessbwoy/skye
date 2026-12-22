@@ -13,6 +13,7 @@ export const SystemMessageSchema = z.object({ type: z.literal("system"), uuid: z
 export const AttachmentMessageSchema = z.object({ type: z.literal("attachment"), uuid: z.string(), timestamp: z.string(), attachment: z.record(z.unknown()) });
 export const ProgressMessageSchema = z.object({ type: z.literal("progress"), uuid: z.string(), timestamp: z.string(), data: z.record(z.unknown()) });
 export const MessageSchema = z.union([UserMessageSchema, AssistantMessageSchema, SystemMessageSchema, AttachmentMessageSchema, ProgressMessageSchema]);
+export type ContentBlock = z.infer<typeof ContentBlockSchema>;
 export type Message = z.infer<typeof MessageSchema>;
 export type UserMessage = z.infer<typeof UserMessageSchema>;
 export type AssistantMessage = z.infer<typeof AssistantMessageSchema>;

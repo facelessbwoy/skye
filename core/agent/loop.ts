@@ -3,11 +3,11 @@
 import type { Message, AssistantMessage, StreamEvent } from "../schemas/message.js";
 import { findToolByName, type CanUseToolFn, type Tools } from "../tools/tool.js";
 import type { ToolUseContext } from "./context.js";
-import { streamModel, buildApiTools } from "../api/model.js";
+import { buildToolSpecs } from "../api/model.js";
+import type { ProviderDefinition, ProviderConfig } from "../api/provider/types.js";
 import { executePreToolHooks, executePostToolHooks, executeHooks } from "../plugins/hooks.js";
 import { autoCompactIfNeeded, microcompactMessages } from "../context/compact.js";
 import type { HooksSettings } from "../schemas/hooks.js";
-import type Anthropic from "@anthropic-ai/sdk";
 
 export type QueryParams = {
   messages: Message[];
@@ -16,7 +16,8 @@ export type QueryParams = {
   toolUseContext: ToolUseContext;
   model: string;
   maxTurns?: number;
-  client: Anthropic;
+  provider: ProviderDefinition;
+  providerConfig: ProviderConfig;
   hooks: HooksSettings;
   tokenBudget?: number;
   onUsage?: (usage: { inputTokens: number; outputTokens: number }) => void;
@@ -38,7 +39,7 @@ export async function* query(params: QueryParams): AsyncGenerator<QueryEvent, Te
   let totalInput = 0;
   let totalOutput = 0;
   const maxTurns = params.maxTurns ?? 20;
-  const apiTools = await buildApiTools(params.toolUseContext.options.tools as Tools);
+  const toolSpecs = await buildToolSpecs(params.toolUseContext.options.tools as Tools);
   while (true) {
     turn++;
     if (params.toolUseContext.abortController.signal.aborted) return { reason: "aborted" };
@@ -56,7 +57,10 @@ export async function* query(params: QueryParams): AsyncGenerator<QueryEvent, Te
     const assistantMessages: AssistantMessage[] = [];
     const toolUseBlocks: { id: string; name: string; input: Record<string, unknown> }[] = [];
     try {
-      for await (const event of streamModel(params.client, { model: params.model, systemPrompt: params.systemPrompt, messages, tools: apiTools, signal: params.toolUseContext.abortController.signal })) {
+      for await (const event of params.provider.stream(
+        { model: params.model, system: params.systemPrompt, messages, tools: toolSpecs, signal: params.toolUseContext.abortController.signal },
+        params.providerConfig,
+      )) {
         if (event.type === "text_delta") { yield { type: "text_delta", text: event.text } as StreamEvent; continue; }
         const msg = event.message as AssistantMessage;
         yield msg;

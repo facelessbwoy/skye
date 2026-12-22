@@ -8,6 +8,7 @@ import { loadMcpServers, type McpServerConfig } from "../tools/mcp.js";
 import { hasPermissionsToUseTool } from "../permissions/engine.js";
 import { executeHooks } from "../plugins/hooks.js";
 import { toSharedEvent } from "../api/types.js";
+import { PROVIDERS, resolveModelProvider, resolveProviderById } from "../api/provider/registry.js";
 import { getSettings, updateSettings } from "../services/settings.js";
 import type { PermissionResult } from "../tools/tool.js";
 import { logEvent } from "../services/analytics.js";
@@ -19,7 +20,7 @@ const PERMISSION_TIMEOUT_MS = 120_000;
 function sendJson(res: ServerResponse, status: number, body: unknown): void { res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "content-type" }); res.end(JSON.stringify(body)); }
 function readBody(req: IncomingMessage): Promise<string> { return new Promise((resolve) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => resolve(d)); }); }
 
-export type SkyeServerOptions = { apiKey?: string; model?: string; port?: number; mcpServers?: McpServerConfig[] };
+export type SkyeServerOptions = { port?: number; mcpServers?: McpServerConfig[] };
 
 export function createSkyeServer(opts: SkyeServerOptions = {}) {
   const sessions = new Map<string, SessionRecord>();
@@ -52,13 +53,37 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
         return sendJson(res, 200, { settings: await getSettings(process.cwd()) });
       }
 
+      if (req.method === "GET" && url.pathname === "/providers") {
+        const settings = await getSettings(process.cwd());
+        const active = settings.provider ?? process.env.SKYE_PROVIDER;
+        return sendJson(res, 200, { providers: PROVIDERS.map((p) => ({ id: p.id, displayName: p.displayName, active: active === p.id, configured: !p.apiKeyEnv || !!process.env[p.apiKeyEnv] })) });
+      }
+      if (req.method === "GET" && url.pathname === "/models") {
+        const settings = await getSettings(process.cwd());
+        try {
+          const requested = url.searchParams.get("provider");
+          const { provider, config } = requested
+            ? resolveProviderById(requested, settings)
+            : (() => { const r = resolveModelProvider(settings); return { provider: r.provider, config: r.config }; })();
+          const models = await provider.listModels(config);
+          return sendJson(res, 200, { models });
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
+      }
+
       if (req.method === "GET" && url.pathname === "/sessions") return sendJson(res, 200, { sessions: [...sessions.keys()] });
 
       if (req.method === "POST" && url.pathname === "/sessions") {
+        try {
+          resolveModelProvider(await getSettings(process.cwd()));
+        } catch (e) {
+          return sendJson(res, 400, { error: (e as Error).message });
+        }
         const mcpClients = await loadMcpServers(opts.mcpServers ?? []);
         const tools = [...assembleToolPool(), ...materializeMcpTools(mcpClients)];
         const id = crypto.randomUUID();
-        const engine = new QueryEngine({ cwd: process.cwd(), tools, model: opts.model ?? process.env.SKYE_MODEL ?? "claude-sonnet-4-5", apiKey: opts.apiKey, canUseTool, sessionId: id });
+        const engine = new QueryEngine({ cwd: process.cwd(), tools, canUseTool, sessionId: id });
         sessions.set(id, { engine, activeRes: null, pending: new Map(), queue: Promise.resolve() });
         logEvent("session_created", { mcpServers: mcpClients.length });
         // SessionStart hooks: failures logged, never block session creation.

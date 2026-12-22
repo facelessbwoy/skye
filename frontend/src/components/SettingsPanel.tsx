@@ -1,14 +1,22 @@
 import { useEffect, useState } from "react";
-import type { SettingsDTO } from "../../../shared/types.js";
+import type { SettingsDTO, ProviderInfo } from "../../../shared/types.js";
+import type { SkyeClient } from "../../../shared/client.js";
+import { ModelPicker } from "./ModelPicker.js";
 
-export function SettingsPanel({ settings, onSave }: { settings: SettingsDTO | null; onSave: (patch: Partial<SettingsDTO>) => Promise<void> }) {
+export function SettingsPanel({ client, settings, onSave }: { client: SkyeClient; settings: SettingsDTO | null; onSave: (patch: Partial<SettingsDTO>) => Promise<void> }) {
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [provider, setProvider] = useState<string>("");
   const [model, setModel] = useState("");
   const [mode, setMode] = useState<string>("default");
   const [budget, setBudget] = useState("");
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    client.listProviders().then(setProviders).catch((e: unknown) => setError(String(e)));
+  }, [client]);
+  useEffect(() => {
     if (!settings) return;
+    setProvider(settings.provider ?? "");
     setModel(settings.model ?? "");
     setMode(settings.permissionMode ?? "default");
     setBudget(settings.tokenBudget != null ? String(settings.tokenBudget) : "");
@@ -17,6 +25,7 @@ export function SettingsPanel({ settings, onSave }: { settings: SettingsDTO | nu
     setSaved(false); setError(null);
     try {
       await onSave({
+        provider: provider || undefined,
         model: model || undefined,
         permissionMode: mode as SettingsDTO["permissionMode"],
         tokenBudget: budget ? Number(budget) : undefined,
@@ -28,9 +37,16 @@ export function SettingsPanel({ settings, onSave }: { settings: SettingsDTO | nu
     <div className="panel">
       <h2>Settings</h2>
       <label>
-        Model
-        <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-sonnet-4-5" />
+        Provider
+        <select value={provider} onChange={(e) => setProvider(e.target.value)}>
+          <option value="">auto (infer from model)</option>
+          {providers.map((p) => (
+            <option key={p.id} value={p.id}>{p.displayName}{p.configured ? "" : " — key missing"}</option>
+          ))}
+        </select>
       </label>
+      <label>Model</label>
+      <ModelPicker client={client} provider={provider || undefined} value={model} onChange={setModel} />
       <label>
         Permission mode
         <select value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -48,7 +64,7 @@ export function SettingsPanel({ settings, onSave }: { settings: SettingsDTO | nu
       <button type="button" className="primary" onClick={save}>Save settings</button>
       {saved && <p className="ok">Saved.</p>}
       {error && <p className="system-line">{error}</p>}
-      <p className="hint">Rules (allow/deny/ask) are edited in <code>.skye/settings.json</code>.</p>
+      <p className="hint">Rules (allow/deny/ask) and per-provider base URLs are edited in <code>.skye/settings.json</code>.</p>
     </div>
   );
 }

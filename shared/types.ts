@@ -17,8 +17,11 @@ export type CreateSessionResponse = { id: string };
 export type SendMessageRequest = { prompt: string };
 export type SessionListResponse = { sessions: string[] };
 export type TranscriptResponse = { messages: MessageDTO[] };
+export type ProviderSettingsDTO = { baseUrl?: string; apiKeyEnv?: string };
 export type SettingsDTO = {
   model?: string;
+  provider?: string;
+  providers?: Record<string, ProviderSettingsDTO>;
   permissionMode?: "default" | "acceptEdits" | "bypassPermissions" | "plan" | "auto" | "dontAsk";
   tokenBudget?: number;
   allowRules?: PermissionRuleDTO[];
@@ -26,6 +29,10 @@ export type SettingsDTO = {
   askRules?: PermissionRuleDTO[];
 };
 export type SettingsResponse = { settings: SettingsDTO };
+export type ProviderInfo = { id: string; displayName: string; active: boolean; configured: boolean };
+export type ProvidersResponse = { providers: ProviderInfo[] };
+export type ModelInfo = { id: string; ownedBy?: string; description?: string };
+export type ModelsResponse = { models: ModelInfo[] };
 export type SkillDTO = { name: string; description: string };
 export type AgentDefinitionDTO = { name: string; description: string; source: "builtin" | "custom" | "plugin" };
 

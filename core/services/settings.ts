@@ -5,8 +5,11 @@ import type { PermissionRule } from "../agent/context.js";
 import type { HooksSettings } from "../schemas/hooks.js";
 import type { PermissionMode } from "../permissions/engine.js";
 
+export type ProviderSettings = { baseUrl?: string; apiKeyEnv?: string };
 export type Settings = {
   model?: string;
+  provider?: string;
+  providers?: Record<string, ProviderSettings>;
   permissionMode?: PermissionMode;
   language?: string;
   tokenBudget?: number;

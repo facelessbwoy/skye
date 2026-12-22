@@ -73,7 +73,7 @@ export function App() {
           {pending && <PermissionDialog request={pending} onResolve={resolve} />}
         </main>
         {panel === "transcript" && <TranscriptView client={client} sessionId={currentId} />}
-        {panel === "settings" && <SettingsPanel settings={settings} onSave={saveSettings} />}
+        {panel === "settings" && <SettingsPanel client={client} settings={settings} onSave={saveSettings} />}
       </div>
     </div>
   );
