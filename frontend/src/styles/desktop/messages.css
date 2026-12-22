@@ -1,0 +1,20 @@
+/* Message stream — desktop overrides. */
+@media (min-width: 768px) {
+  .message-stream {
+    gap: 20px;
+    padding: 16px 0;
+  }
+  .bubble {
+    font-size: 15.5px;
+  }
+  .bubble.user {
+    max-width: 72%;
+    padding: 11px 16px;
+  }
+  .tool-card {
+    max-width: 640px;
+  }
+  .tool-head {
+    padding: 10px 14px;
+  }
+}

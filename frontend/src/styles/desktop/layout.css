@@ -1,0 +1,32 @@
+/* Desktop layout — overrides only above 768px. */
+@media (min-width: 768px) {
+  .main {
+    padding: 0 28px;
+  }
+  /* Sessions: persistent sidebar column. */
+  .session-list {
+    position: static;
+    width: var(--sidebar-w);
+    flex: none;
+    transform: none;
+    transition: none;
+    background: transparent;
+    border-right: 1px solid var(--border);
+    box-shadow: none;
+    padding: 16px 12px;
+  }
+  .drawer-scrim {
+    display: none;
+  }
+  /* Transcript / settings: right-side column. */
+  .panel {
+    position: static;
+    width: var(--panel-w);
+    flex: none;
+    border-top: none;
+    border-left: 1px solid var(--border);
+    background: var(--surface);
+    padding: 20px;
+    z-index: auto;
+  }
+}

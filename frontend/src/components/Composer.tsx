@@ -1,2 +1,33 @@
-import { useState } from "react";
-export function Composer({ onSend }: { onSend: (prompt: string) => void }) { const [v, setV] = useState(""); return (<form onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onSend(v); setV(""); } }}><input value={v} onChange={(e) => setV(e.target.value)} placeholder="Ask Skye…" /><button type="submit">Send</button></form>); }
+import { ModelChip } from "./ModelChip.js";
+
+export function Composer({ value, onChange, onSend, disabled, model, onOpenSettings }: {
+  value: string;
+  onChange: (v: string) => void;
+  onSend: () => void;
+  disabled?: boolean;
+  model?: string;
+  onOpenSettings: () => void;
+}) {
+  return (
+    <div className="composer-wrap">
+      <form
+        className="composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (value.trim() && !disabled) onSend();
+        }}
+      >
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Ask Skye anything…"
+          aria-label="Message"
+        />
+        <ModelChip model={model} onOpenSettings={onOpenSettings} />
+        <button type="submit" className="send-btn" disabled={disabled || !value.trim()} aria-label="Send">
+          ↑
+        </button>
+      </form>
+    </div>
+  );
+}

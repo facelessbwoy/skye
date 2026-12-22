@@ -1,0 +1,24 @@
+/* Greeting + chips — desktop overrides. */
+@media (min-width: 768px) {
+  .chat-intro {
+    gap: 26px;
+    padding: 40px 0 24px;
+  }
+  .greeting-title {
+    font-size: 42px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .greeting-sub {
+    font-size: 16px;
+    margin-top: -14px;
+  }
+  .chips {
+    max-width: 620px;
+    gap: 12px;
+  }
+  .chip {
+    padding: 12px 20px;
+    font-size: 14.5px;
+  }
+}
