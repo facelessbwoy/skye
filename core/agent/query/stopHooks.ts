@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { feature } from '../../shims/feature.js'
 import { getShortcutDisplay } from '../../shims/stubs/keybindings/shortcutFormat.js'
 import { isExtractModeActive } from '../../memory/paths.js'

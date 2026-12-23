@@ -492,3 +492,6 @@ export const EXIT_REASONS: any = undefined;
 // Auto-added for missing archive exports.
 export type ExitReason = any;
 export const ExitReason: any = (..._args: any[]) => null;
+
+export type SDKRateLimitInfo = any;
+export type ApiKeySource = any;

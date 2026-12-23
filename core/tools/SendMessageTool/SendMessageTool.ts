@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { feature } from '../../shims/feature.js'
 import { z } from 'zod/v4'
 import { isReplBridgeActive } from '../../state/bootstrap.js'
