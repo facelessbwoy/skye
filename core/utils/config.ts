@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { feature } from '../shims/feature.js'
 import { randomBytes } from 'crypto'
 import { unwatchFile, watchFile } from 'fs'

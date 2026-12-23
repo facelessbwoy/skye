@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import type { ComputerUseAPI } from '../../shims/stubs/vendor/@ant/computer-use-swift.js'
 
 let cached: ComputerUseAPI | undefined

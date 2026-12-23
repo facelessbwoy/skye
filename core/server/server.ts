@@ -10,7 +10,10 @@ import { executeHooks } from "../plugins/hooks.js";
 import { toSharedEvent } from "../api/types.js";
 import { PROVIDERS, resolveModelProvider, resolveProviderById } from "../api/provider/registry.js";
 import { getSettings, updateSettings } from "../services/settings.js";
-import type { PermissionResult } from "../tools/tool.js";
+import { getEmptyToolPermissionContext, type PermissionResult, type ToolUseContext } from "../tools/tool.js";
+import { getDefaultAppState, type AppState } from "../state/AppStateStore.js";
+import { createFileStateCacheWithSizeLimit, READ_FILE_STATE_CACHE_SIZE } from "../utils/fileStateCache.js";
+import type { MCPServerConnection } from "../services/mcp/types.js";
 import { logEvent } from "../services/analytics.js";
 
 type PendingPermission = { resolve: (r: PermissionResult) => void; timer: NodeJS.Timeout };
@@ -81,9 +84,27 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
           return sendJson(res, 400, { error: (e as Error).message });
         }
         const mcpClients = await loadMcpServers(opts.mcpServers ?? []);
-        const tools = [...assembleToolPool({} as any, []), ...materializeMcpTools(mcpClients)];
+        const tools = [...assembleToolPool(getEmptyToolPermissionContext(), []), ...materializeMcpTools(mcpClients)];
         const id = crypto.randomUUID();
-        const engine = new QueryEngine({ cwd: process.cwd(), tools, canUseTool: canUseTool as any, sessionId: id } as any);
+        // Per-session app state: engine reads/writes permission context, tasks, etc.
+        let appState: AppState = getDefaultAppState();
+        const getAppState = () => appState;
+        const setAppState = (f: (prev: AppState) => AppState) => { appState = f(appState); };
+        const engine = new QueryEngine({
+          cwd: process.cwd(),
+          tools,
+          commands: [],
+          // loadMcpServers (tools/mcp.ts) yields lightweight {name, client} handles;
+          // engine consumers filter on type === 'connected' and tools are already
+          // materialized above, so a structural cast is safe here.
+          mcpClients: mcpClients as unknown as MCPServerConnection[],
+          agents: [],
+          canUseTool,
+          getAppState,
+          setAppState,
+          sessionId: id,
+          readFileCache: createFileStateCacheWithSizeLimit(READ_FILE_STATE_CACHE_SIZE),
+        });
         sessions.set(id, { engine, activeRes: null, pending: new Map(), queue: Promise.resolve() });
         logEvent("session_created", { mcpServers: mcpClients.length });
         // SessionStart hooks: failures logged, never block session creation.
@@ -118,7 +139,9 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
                 break;
               }
               if (res.writableEnded) { await it.return(undefined as never); break; }
-              res.write(`data: ${JSON.stringify(toSharedEvent(r.value))}\n\n`);
+              for (const ev of toSharedEvent(r.value)) {
+                res.write(`data: ${JSON.stringify(ev)}\n\n`);
+              }
             }
           } catch (e) {
             if (!res.writableEnded) {

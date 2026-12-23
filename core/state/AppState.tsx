@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { c as _c } from "react/compiler-runtime";
 import { feature } from '../shims/feature.js';
 import React, { useContext, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
