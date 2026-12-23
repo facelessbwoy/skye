@@ -13,3 +13,8 @@
 
 ### Fixed
 - Branding consistency across generated event metadata and attribution fields (`claude_*` → `skye_*`).
+- **createSession 500 (user-reported):** bare `require()` calls (Bun-ism) crashed Node ESM at tool-pool assembly — `createRequire(import.meta.url)` injected into all 57 affected core files.
+- **Session bootstrap:** real `ToolPermissionContext`, per-session `AppState`, full `QueryEngineConfig`, and `enableConfigs()` at entry.
+- **Null archive-gap stubs replaced with verbatim source** (`queryContext`, message `mappers`/`systemInit`, `systemTheme`, `tasks`, `teamMemPaths`).
+- **Sandbox runtime stub** implements `SandboxManager` statics; unsupported platform degrades to unsandboxed commands.
+- **SSE wire mapping:** verbatim engine events (stream deltas, assistant, result) map to the shared v1 `SessionEvent` contract — full turns render in the UI. Verified end-to-end (`assistant → text → terminal: completed`); root tsc 0; `npm test` 6/6.
