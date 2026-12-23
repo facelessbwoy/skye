@@ -8,7 +8,7 @@ import { loadMcpServers, type McpServerConfig } from "../tools/mcp.js";
 import { hasPermissionsToUseTool } from "../permissions/engine.js";
 import { executeHooks } from "../plugins/hooks.js";
 import { toSharedEvent } from "../api/types.js";
-import { PROVIDERS, resolveModelProvider, resolveProviderById } from "../api/provider/registry.js";
+import { PROVIDERS, resolveModelProvider, resolveProviderById, resolveActiveProviderId } from "../api/provider/registry.js";
 import { getSettings, updateSettings } from "../services/settings.js";
 import { getEmptyToolPermissionContext, type PermissionResult, type ToolUseContext } from "../tools/tool.js";
 import { getDefaultAppState, type AppState } from "../state/AppStateStore.js";
@@ -58,7 +58,7 @@ export function createSkyeServer(opts: SkyeServerOptions = {}) {
 
       if (req.method === "GET" && url.pathname === "/providers") {
         const settings = await getSettings(process.cwd());
-        const active = settings.provider ?? process.env.SKYE_PROVIDER;
+        const active = resolveActiveProviderId(settings);
         return sendJson(res, 200, { providers: PROVIDERS.map((p) => ({ id: p.id, displayName: p.displayName, active: active === p.id, configured: !p.apiKeyEnv || !!process.env[p.apiKeyEnv] })) });
       }
       if (req.method === "GET" && url.pathname === "/models") {

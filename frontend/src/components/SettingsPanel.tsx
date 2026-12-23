@@ -16,11 +16,14 @@ export function SettingsPanel({ client, settings, onSave }: { client: SkyeClient
   }, [client]);
   useEffect(() => {
     if (!settings) return;
-    setProvider(settings.provider ?? "");
+    // Default to the provider whose key is configured (GET /providers marks it active)
+    // so the model menu auto-fetches without any provider picking.
+    const activeId = providers.find((p) => p.active)?.id ?? "";
+    setProvider(settings.provider ?? activeId);
     setModel(settings.model ?? "");
     setMode(settings.permissionMode ?? "default");
     setBudget(settings.tokenBudget != null ? String(settings.tokenBudget) : "");
-  }, [settings]);
+  }, [settings, providers]);
   async function save() {
     setSaved(false); setError(null);
     try {
@@ -46,7 +49,17 @@ export function SettingsPanel({ client, settings, onSave }: { client: SkyeClient
         </select>
       </label>
       <label>Model</label>
-      <ModelPicker client={client} provider={provider || undefined} value={model} onChange={setModel} />
+      <ModelPicker
+        client={client}
+        provider={provider || undefined}
+        value={model}
+        onChange={setModel}
+        onSelect={(m) => {
+          // Picking from the auto-fetched menu persists provider+model immediately.
+          setModel(m);
+          void onSave({ provider: provider || undefined, model: m }).then(() => setSaved(true)).catch((e: unknown) => setError(String(e)));
+        }}
+      />
       <label>
         Permission mode
         <select value={mode} onChange={(e) => setMode(e.target.value)}>
