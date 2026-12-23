@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import { queryModelWithStreaming } from '../../services/api/claude.js'
+import { providerCallModel } from '../../api/provider/callModel.js'
 import { autoCompactIfNeeded } from '../../services/compact/autoCompact.js'
 import { microcompactMessages } from '../../services/compact/microCompact.js'
 
@@ -32,7 +33,9 @@ export type QueryDeps = {
 
 export function productionDeps(): QueryDeps {
   return {
-    callModel: queryModelWithStreaming,
+    // Provider-routed: anthropic → verbatim queryModelWithStreaming,
+    // openai/nvidia/google → ProviderDefinition.stream (see api/provider/callModel.ts).
+    callModel: providerCallModel,
     microcompact: microcompactMessages,
     autocompact: autoCompactIfNeeded,
     uuid: randomUUID,

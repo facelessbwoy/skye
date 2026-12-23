@@ -124,7 +124,7 @@ test("registry: no hardcoded model ids — throws guidance when unconfigured", (
   delete process.env.SKYE_PROVIDER;
   try {
     assert.throws(() => resolveModelProvider({}), /No model configured/);
-    assert.throws(() => resolveModelProvider({ model: "some-model" }), /No provider matches/);
+    assert.throws(() => resolveModelProvider({ model: "some-model" }), /No provider configured/);
     assert.equal(inferProvider("claude-any")?.id, "anthropic");
     assert.equal(inferProvider("gpt-any")?.id, "openai");
     assert.equal(inferProvider("gemini-any")?.id, "google");
